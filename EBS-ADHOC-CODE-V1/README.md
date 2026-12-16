@@ -53,8 +53,16 @@ Save CSVs from Excel with "CSV UTF-8": rule texts contain commas and must stay q
 * `schema_ebs_dq_export.<table>_dq`: all original rows plus `dq_failures`, e.g.
   `INVOICE_ID: Should be numeric (NNNNN) | INVOICE_NUM: Should be Text`. Empty = row passed.
   Overwritten on each run.
-* `schema_dq_config.dq_run_summary`: one row per table per run — `table_name`, `total_rows`,
-  `failed_rows` (at least one failure), `run_start`, `run_end`.
+* `schema_dq_config.dq_run_summary`: one row per table per run — `table_name`, `status`
+  (SUCCESS / FAILED), `total_rows`, `failed_rows` (at least one failure), `run_start`, `run_end`,
+  `error_message`.
+
+## When a table fails
+
+`nb_03_run` keeps going: the failed table gets a `FAILED` row with the first line of its error,
+and the next table runs. After all tables, the notebook raises one error listing the failed
+tables, so a pipeline shows the run as failed. A failed table keeps its previous `<table>_dq`
+(Delta overwrite is all-or-nothing).
 
 ## How a rule works
 

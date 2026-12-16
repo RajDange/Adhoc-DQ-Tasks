@@ -1,1 +1,50 @@
 
+DQ Rules (Distinct)
+Should be numeric (NNNNN)
+Should be numeric (NN)
+Should be Text
+Should be numeric
+Should be numeric (NNNNNN)
+Should be numeric (NNNN)
+Flag (Y,N)
+Should be Date (yyyy-MM-dd)
+Should be numeric (NN.NN)
+Should be numeric (N)
+Should be numeric (NN.NNN)
+Should be Date (yyyy-MM-dd HH:mm:ss, 24-hour)
+Should be numeric (NNNNNNNNN)
+Should be numeric (NNN)
+Should be numeric (NNNNN.NN)
+Should be numeric (NNNN.NN)
+Should be numeric (NNNNNNN)
+Should be numeric (N.NNNNN)
+Should be numeric (NNNNNNNN)
+YYYY-MM
+Should be numeric (NNN.NN)
+Should be numeric (N.NN)
+Should be numeric (N.NNNNNNNNNNNNNNNN)
+Should be numeric (NNNNNNNNNN)
+Should be numeric (NN.NNNNNNNNNNNNNNN)
+Should be numeric (N.N)
+Should be numeric (NNNNN.NNN)
+Should be numeric (NN.N)
+Should be numeric (NNNNNNNNNNN)
+Should be numeric (N.NNNNNNNN)
+Should be numeric (NNN.N)
+Should be numeric (NNN.NNNNN)
+Should be numeric (NN.NNNNN)
+Flag (0,1)
+Should be Text (AAA)
+Should be numeric (NNNNNNNNN) must be 9 digits
+Should be integer (should not have 0 as prefix)
+Should be string (NNN) keep 0 as prefix
+Should be Text, Special Characters excluded
+Flag(0,1)
+Should be Text(A)
+Should be Flag (Y/N)
+Should be Alphanumeric
+Should be Flag(0,1)
+Flag (1,0)
+Should be Numeric, not null
+should be flag(yes/no)
+Should be Numeric(0,1)

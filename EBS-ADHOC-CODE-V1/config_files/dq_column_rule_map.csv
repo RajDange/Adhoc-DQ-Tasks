@@ -1,0 +1,6 @@
+Source,Table Name,Column Name,DQ Rules
+EBS_AP,AP_INVOICES_ALL,INVOICE_ID,Should be numeric (NNNNN)
+EBS_AP,AP_INVOICES_ALL,LAST_UPDATE_DATE,"Should be Date (yyyy-MM-dd HH:mm:ss, 24-hour)"
+EBS_AP,AP_INVOICES_ALL,VENDOR_ID,Should be numeric (NNN)
+EBS_AP,AP_INVOICES_ALL,INVOICE_NUM,Should be Text
+EBS_AP,AP_INVOICE_LINES_ALL,AMOUNT_USD,Should be numeric

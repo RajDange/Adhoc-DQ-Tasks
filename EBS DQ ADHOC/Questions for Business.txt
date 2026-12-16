@@ -1,0 +1,1 @@
+Should leading or trailing spaces be reported as a defect, and on which columns?

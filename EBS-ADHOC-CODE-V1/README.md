@@ -1,79 +1,80 @@
 # EBS Ad Hoc Bulk DQ — Code V1
 
-Metadata-driven data quality checks for EBS tables in Microsoft Fabric: 48 business rule
-texts applied to ~9k columns using the business mapping sheet (Source, Table Name,
-Column Name, DQ Rules). One generic engine reads the mapping, looks up each rule's logic,
-checks every row in one Spark pass, and adds a column listing all failures per row.
+Applies the business DQ rules to EBS tables in Microsoft Fabric. Rules come from two
+lookup tables, nothing is hard-coded:
 
-Full design, decisions with scored alternatives, risks and open business questions:
-[`docs/Bulk_DQ_Design_Decision_Record.md`](docs/Bulk_DQ_Design_Decision_Record.md)
-
-## Status
-
-| Step | Deliverable | Status |
-|---|---|---|
-| 1 | `dq_rule_lookup` — 48 rule texts → Spark SQL logic, self-tested | **Built**, locally tested; business review pending |
-| 2 | Mapping loader → `dq_column_rule_map` + `dq_config_issue_log` | Not started (needs mapping file) |
-| 3 | `dq_table_config` + output table definitions | Not started |
-| 4 | Engine notebook `apply_dq(table_name)` | Not started |
-| 5 | Synthetic-data test of the engine | Not started |
-| 6 | Pilot on 1–2 real tables | Not started |
-| 7 | Power BI report (optional) | Not started |
+```
+table → mapping (column → rule) → rule lookup (rule → logic) → check all rows → dq_failures + counts
+```
 
 ## Folder layout
 
 ```
 EBS-ADHOC-CODE-V1/
-├── README.md
-├── docs/
-│   └── Bulk_DQ_Design_Decision_Record.md   design record (v0.2)
 ├── notebooks/
-│   └── nb01_dq_rule_lookup.py              Fabric notebook: build + self-test + publish rule lookup
-├── tests/
-│   └── run_lookup_selftest.py              runs nb01's self-test on local Spark 3.5
-└── review/
-    └── dq_rule_lookup_review.csv           48 rules with plain-English meaning, for business sign-off
+│   ├── nb_00_config.ipynb        all names and settings
+│   ├── nb_01_load_lookups.ipynb  loads the CSV files into config tables (optional)
+│   ├── nb_02_dq_engine.ipynb     apply_dq(table_name)
+│   └── nb_03_run.ipynb           runs every active table
+├── config_files/
+│   ├── dq_rule_lookup.csv        48 rules: rule_text, rule_logic, rule_description
+│   ├── dq_column_rule_map.csv    mapping format (sample rows; the business sheet replaces it)
+│   └── dq_table_config.csv       which tables run (is_active = Y/N)
+└── docs/
+    └── Bulk_DQ_Design_Decision_Record.md
 ```
 
-## Fabric environment
+## Lakehouse `LH_EBS_ADHOC`
 
-| Item | Value |
+| Schema | Holds |
 |---|---|
-| Lakehouse | `LH_EBS_ADHOC` (schemas enabled) |
-| Input tables | `schema_ebs_tables` |
-| DQ output tables | `schema_ebs_dq_export` |
-| DQ metadata tables | `dbo` (parameter `META_SCHEMA` in nb01) |
-| Spark | Runtime 1.3 (Spark 3.5) assumed; also verified with ANSI mode on |
+| `schema_ebs_tables` | EBS tables to check |
+| `schema_ebs_dq_export` | `<table>_dq` output tables |
+| `schema_dq_config` | `dq_rule_lookup`, `dq_column_rule_map`, `dq_table_config`, `dq_run_summary` |
 
-## How to run step 1 in Fabric
+## Setup
 
-1. Create a notebook, paste `notebooks/nb01_dq_rule_lookup.py` (cells are marked `# %%`).
-2. Attach `LH_EBS_ADHOC` as the default lakehouse.
-3. Run all. The notebook validates the definitions, runs the self-test (329 cases across
-   43 rule keys) and only then overwrites `dbo.dq_rule_lookup`.
-   Set `WRITE_TABLE = False` to validate without writing.
+1. Import the four notebooks into the workspace and attach `LH_EBS_ADHOC` as default lakehouse.
+2. Load the three config tables into `schema_dq_config`, either:
+   * yourself, with the column names below, or
+   * by uploading the CSVs to `Files/dq_config/` and running `nb_01_load_lookups`.
+3. Run `nb_03_run`.
 
-## How to change a rule
+| Table | Columns |
+|---|---|
+| `dq_rule_lookup` | `rule_text`, `rule_logic`, `rule_description` |
+| `dq_column_rule_map` | `source`, `table_name`, `column_name`, `dq_rules` |
+| `dq_table_config` | `table_name`, `is_active` (Y/N) |
 
-Rule logic lives in the notebook, not in the table (decision D11).
+Save CSVs from Excel with "CSV UTF-8": rule texts contain commas and must stay quoted.
 
-1. Edit the rule in `SPECIAL_RULES` (or the numeric pattern helper).
-2. Add or adjust its cases in `SELF_TEST_CASES`.
-3. Bump `RULE_VERSION`, re-run. If any case fails, nothing is written.
+## Output
 
-## Run the self-test locally (optional)
+* `schema_ebs_dq_export.<table>_dq`: all original rows plus `dq_failures`, e.g.
+  `INVOICE_ID: Should be numeric (NNNNN) | INVOICE_NUM: Should be Text`. Empty = row passed.
+  Overwritten on each run.
+* `schema_dq_config.dq_run_summary`: one row per table per run — `table_name`, `total_rows`,
+  `failed_rows` (at least one failure), `run_start`, `run_end`.
 
-```bash
-pip install pyspark==3.5.5        # needs Java 11/17
-cd EBS-ADHOC-CODE-V1
-python3 tests/run_lookup_selftest.py notebooks/nb01_dq_rule_lookup.py review
-```
+## How a rule works
 
-## Rule conventions (summary)
+`rule_logic` is a Spark SQL condition that is **true for a valid value**. `{col}` is replaced
+with the column (as text). Example:
 
-* `check_expression` describes a **valid** value; the engine adds negation and NULL handling.
-* `{col}` is replaced with `CAST(\`column\` AS STRING)` using `str.replace`, never `str.format`.
+| rule_text | rule_logic |
+|---|---|
+| Should be numeric (NNNNN) | `{col} IS NULL OR {col} = '' OR {col} RLIKE '^-?[0-9]{1,5}\z'` |
+| Flag (Y,N) | `{col} IS NULL OR {col} = '' OR {col} IN ('Y','N')` |
+| Should be Numeric, not null | `{col} RLIKE '^-?[0-9]+(\.[0-9]+)?\z'` |
+
+* Whether an empty value is allowed is part of each rule's logic (`{col} IS NULL OR {col} = ''`).
+* If the logic returns NULL, the value counts as a failure.
+* Values are checked as stored; spaces are not trimmed.
 * Regexes end with `\z`, not `$` (`$` lets a trailing line break pass).
-* Values are checked as stored: leading/trailing spaces fail. `''` and NULL are empty and
-  skipped by format rules, except where `fails_when_empty = true`.
-* Date checks test the shape first, then calendar validity with `try_to_timestamp`.
+
+To add, change or remove a rule, edit `dq_rule_lookup`. No code change is needed.
+
+## Planned for V3
+
+Failure counts per column and rule, and a log of mapping issues (missing columns,
+unknown rule texts, duplicates).

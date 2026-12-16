@@ -1,0 +1,4 @@
+table_name,is_active
+AP_INVOICES_ALL,Y
+AP_INVOICE_LINES_ALL,Y
+AP_SUPPLIERS,N
